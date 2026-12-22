@@ -89,17 +89,25 @@ import org.xml.sax.InputSource;
  * downloads with the same proxy, authentication, redirect, checksum and unpack behaviour.
  */
 public final class DistributionInstaller {
+    /** The verbose. */
     private static final boolean VERBOSE = Boolean.parseBoolean(System.getenv("MVNW_VERBOSE"));
 
+    /** The max redirects. */
     private static final int MAX_REDIRECTS = 10;
 
+    /** The attempts. */
     private static final int ATTEMPTS = 3;
 
+    /** The connect timeout millis. */
     private static final int CONNECT_TIMEOUT_MILLIS = 30_000;
 
     // generous: virus scanning proxies may hold the response back until they have checked the whole file
+    /** The read timeout millis. */
     private static final int READ_TIMEOUT_MILLIS = 300_000;
 
+    /**
+     * Instantiates a new distribution installer.
+     */
     private DistributionInstaller() {}
 
     /**
@@ -144,6 +152,13 @@ public final class DistributionInstaller {
     /**
      * Downloads the distribution, verifies it, unpacks it and moves the directory holding {@code bin/<mvnCmd>} to
      * {@code mavenHome}. Concurrent installs of the same distribution are safe: the first move wins.
+     *
+     * @param url the url
+     * @param mavenHome the maven home
+     * @param mvnCmd the mvn cmd
+     * @param userAgent the user agent
+     * @param checksums the checksums
+     * @throws Exception the exception
      */
     static void install(URI url, Path mavenHome, String mvnCmd, String userAgent, Map<String, String> checksums)
             throws Exception {
@@ -195,6 +210,11 @@ public final class DistributionInstaller {
      *   <li>Server auth: {@code MVNW_USERNAME}/{@code MVNW_PASSWORD}, else {@code user:pass@} in the URL, else the
      *   entry for the host in {@code $NETRC}, {@code ~/.netrc} or (on Windows) {@code ~/_netrc}; sent as Basic up front, and only to the host of the original URL (never to a redirect target on another host).</li>
      * </ul>
+     *
+     * @param url the url
+     * @param destination the destination
+     * @param userAgent the user agent
+     * @throws IOException the io exception
      */
     public static void download(URI url, Path destination, String userAgent) throws IOException {
         if (!"https".equals(url.getScheme()) && !"file".equals(url.getScheme())) {
@@ -228,6 +248,11 @@ public final class DistributionInstaller {
      * Resolves {@code .../<version>-SNAPSHOT/<artifactId>-<version>-SNAPSHOT[-<classifier>].<extension>} to the latest
      * timestamped file the {@code maven-metadata.xml} next to it names, as remote repositories only hold those. Other
      * URLs, and snapshots without such metadata (e.g. in a local repository), are returned as they are.
+     *
+     * @param url the url
+     * @param userAgent the user agent
+     * @return the uri
+     * @throws IOException the io exception
      */
     public static URI resolveSnapshot(URI url, String userAgent) throws IOException {
         String path = url.getPath();
@@ -294,6 +319,13 @@ public final class DistributionInstaller {
         }
     }
 
+    /**
+     * Parse xml.
+     *
+     * @param xml the xml
+     * @return the document
+     * @throws Exception the exception
+     */
     private static Document parseXml(String xml) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
@@ -307,6 +339,14 @@ public final class DistributionInstaller {
         return factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
     }
 
+    /**
+     * Child.
+     *
+     * @param parent the parent
+     * @param name the name
+     * @param defaultValue the default value
+     * @return the string
+     */
     private static String child(Element parent, String name, String defaultValue) {
         for (Node node = parent.getFirstChild(); node != null; node = node.getNextSibling()) {
             if (node instanceof Element && name.equals(((Element) node).getTagName())) {
@@ -317,7 +357,11 @@ public final class DistributionInstaller {
         return defaultValue;
     }
 
-    /** Network trouble and server overload are worth another try; a 404, a 401 or an untrusted TLS peer are not. */
+    /** Network trouble and server overload are worth another try; a 404, a 401 or an untrusted TLS peer are not.
+     *
+     * @param e the e
+     * @return true, if successful
+     */
     static boolean isTransient(IOException e) {
         if (e instanceof HttpStatusException) {
             int code = ((HttpStatusException) e).code;
@@ -326,6 +370,15 @@ public final class DistributionInstaller {
         return !(e instanceof SSLHandshakeException) && !(e instanceof FileNotFoundException);
     }
 
+    /**
+     * Download once.
+     *
+     * @param url the url
+     * @param destination the destination
+     * @param userAgent the user agent
+     * @param serverAuth the server auth
+     * @throws IOException the io exception
+     */
     private static void downloadOnce(URI url, Path destination, String userAgent, PasswordAuthentication serverAuth)
             throws IOException {
         Path temp = destination.resolveSibling(destination.getFileName() + "."
@@ -382,23 +435,37 @@ public final class DistributionInstaller {
         }
     }
 
+    /**
+     * The Class HttpStatusException.
+     */
     static final class HttpStatusException extends IOException {
+        /** The code. */
         final int code;
 
+        /**
+         * Instantiates a new http status exception.
+         *
+         * @param code the code
+         * @param message the message
+         */
         HttpStatusException(int code, String message) {
             super(message);
             this.code = code;
         }
     }
 
+    /** The ssl socket factory. */
     private static SSLSocketFactory sslSocketFactory;
 
+    /** The ssl socket factory loaded. */
     private static boolean sslSocketFactoryLoaded;
 
     /**
      * Trusts what the JDK trusts and, like curl and PowerShell did, what the OS trusts: a company CA that is installed
      * in the OS (as for a TLS inspecting proxy) works without a custom Java trust store. {@code null} when the user
      * configured a Java trust store or the OS one cannot be read: then the JDK default applies.
+     *
+     * @return the ssl socket factory
      */
     private static synchronized SSLSocketFactory sslSocketFactory() {
         if (!sslSocketFactoryLoaded) {
@@ -418,7 +485,12 @@ public final class DistributionInstaller {
         return sslSocketFactory;
     }
 
-    /** A socket factory trusting the JDK default trust store, and {@code fallback} for what the JDK rejects. */
+    /** A socket factory trusting the JDK default trust store, and {@code fallback} for what the JDK rejects.
+     *
+     * @param fallback the fallback
+     * @return the ssl socket factory
+     * @throws GeneralSecurityException the general security exception
+     */
     static SSLSocketFactory sslSocketFactory(KeyStore fallback) throws GeneralSecurityException {
         final X509TrustManager jdk = trustManager(null);
         final X509TrustManager os = trustManager(fallback);
@@ -453,6 +525,13 @@ public final class DistributionInstaller {
         return context.getSocketFactory();
     }
 
+    /**
+     * Trust manager.
+     *
+     * @param keyStore the key store
+     * @return the x509 trust manager
+     * @throws GeneralSecurityException the general security exception
+     */
     private static X509TrustManager trustManager(KeyStore keyStore) throws GeneralSecurityException {
         TrustManagerFactory factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         factory.init(keyStore);
@@ -464,7 +543,10 @@ public final class DistributionInstaller {
         throw new KeyStoreException("No X509TrustManager");
     }
 
-    /** The trusted CAs of the OS: Windows certificate store, macOS keychain, or the Linux/BSD CA bundle. */
+    /** The trusted CAs of the OS: Windows certificate store, macOS keychain, or the Linux/BSD CA bundle.
+     *
+     * @return the key store
+     */
     private static KeyStore osTrustStore() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         try {
@@ -504,7 +586,12 @@ public final class DistributionInstaller {
         return null;
     }
 
-    /** Unpacks {@code zip} into {@code dest}, rejecting entries that would land outside of it. */
+    /** Unpacks {@code zip} into {@code dest}, rejecting entries that would land outside of it.
+     *
+     * @param zip the zip
+     * @param dest the dest
+     * @throws IOException the io exception
+     */
     public static void unzip(Path zip, Path dest) throws IOException {
         byte[] magic = new byte[2];
         try (InputStream in = Files.newInputStream(zip)) {
@@ -534,7 +621,11 @@ public final class DistributionInstaller {
         }
     }
 
-    /** Adds execute permission to every file in a {@code bin} directory below {@code home} (zip loses it). */
+    /** Adds execute permission to every file in a {@code bin} directory below {@code home} (zip loses it).
+     *
+     * @param home the home
+     * @throws IOException the io exception
+     */
     public static void makeExecutable(Path home) throws IOException {
         if (!home.getFileSystem().supportedFileAttributeViews().contains("posix")) {
             return;
@@ -555,7 +646,11 @@ public final class DistributionInstaller {
         });
     }
 
-    /** The digest algorithm of a checksum property: {@code distributionSha256Sum} or {@code distributionSha512Sum}. */
+    /** The digest algorithm of a checksum property: {@code distributionSha256Sum} or {@code distributionSha512Sum}.
+     *
+     * @param property the property
+     * @return the string
+     */
     static String checksumAlgorithm(String property) {
         if ("distributionSha256Sum".equals(property)) {
             return "SHA-256";
@@ -566,6 +661,14 @@ public final class DistributionInstaller {
         throw new IllegalArgumentException("Unknown checksum property: " + property);
     }
 
+    /**
+     * Verify checksum.
+     *
+     * @param file the file
+     * @param property the property
+     * @param expected the expected
+     * @throws Exception the exception
+     */
     static void verifyChecksum(Path file, String property, String expected) throws Exception {
         String algorithm = checksumAlgorithm(property);
         String actual = checksum(file, algorithm);
@@ -576,7 +679,13 @@ public final class DistributionInstaller {
         }
     }
 
-    /** The lowercase hex checksum of {@code file}, e.g. with {@code SHA-512}. */
+    /** The lowercase hex checksum of {@code file}, e.g. with {@code SHA-512}.
+     *
+     * @param file the file
+     * @param algorithm the algorithm
+     * @return the string
+     * @throws Exception the exception
+     */
     public static String checksum(Path file, String algorithm) throws Exception {
         MessageDigest digest = MessageDigest.getInstance(algorithm);
         byte[] buffer = new byte[8192];
@@ -592,6 +701,14 @@ public final class DistributionInstaller {
         return hex.toString();
     }
 
+    /**
+     * Find home.
+     *
+     * @param unpacked the unpacked
+     * @param mvnCmd the mvn cmd
+     * @return the path
+     * @throws IOException the io exception
+     */
     private static Path findHome(Path unpacked, String mvnCmd) throws IOException {
         if (Files.isRegularFile(unpacked.resolve("bin").resolve(mvnCmd))) {
             return unpacked; // no base directory in the archive
@@ -611,6 +728,9 @@ public final class DistributionInstaller {
      * The proxy to use for {@code uri}, or {@code null} for the JDK default selector (which honours
      * {@code -Dhttp(s).proxyHost} with {@code -Dhttp.nonProxyHosts}, and the OS settings with
      * {@code -Djava.net.useSystemProxies=true}).
+     *
+     * @param uri the uri
+     * @return the proxy
      */
     static Proxy proxyFor(URI uri) {
         String scheme = uri.getScheme();
@@ -634,7 +754,12 @@ public final class DistributionInstaller {
         return new Proxy(socks ? Proxy.Type.SOCKS : Proxy.Type.HTTP, new InetSocketAddress(proxy.getHost(), port));
     }
 
-    /** curl semantics: {@code *} matches all, otherwise an entry matches the host itself and its subdomains. */
+    /** curl semantics: {@code *} matches all, otherwise an entry matches the host itself and its subdomains.
+     *
+     * @param host the host
+     * @param noProxy the no proxy
+     * @return true, if successful
+     */
     // shortcut: no CIDR or port entries, add them if someone needs them
     static boolean isNoProxy(String host, String noProxy) {
         if (host == null || noProxy == null) {
@@ -656,6 +781,12 @@ public final class DistributionInstaller {
         return false;
     }
 
+    /**
+     * Proxy from env.
+     *
+     * @param scheme the scheme
+     * @return the uri
+     */
     private static URI proxyFromEnv(String scheme) {
         // like curl, lowercase only for http_proxy (HTTP_PROXY may be set by a CGI request header: "httpoxy")
         String spec = "https".equals(scheme)
@@ -668,6 +799,12 @@ public final class DistributionInstaller {
         return proxy.getHost() == null ? null : proxy;
     }
 
+    /**
+     * Configure authenticator.
+     *
+     * @param originHost the origin host
+     * @param serverAuth the server auth
+     */
     private static void configureAuthenticator(final String originHost, final PasswordAuthentication serverAuth) {
         boolean proxyAuth = proxyCredentials(null) != null;
         if (proxyAuth && System.getProperty("jdk.http.auth.tunneling.disabledSchemes") == null) {
@@ -680,8 +817,10 @@ public final class DistributionInstaller {
         Authenticator.setDefault(new Authenticator() {
             // the JDK asks again after a rejection (up to 20 times): answer once, so a wrong password
             // cannot lock the account
+            /** The proxy asked. */
             private boolean proxyAsked;
 
+            /** The server asked. */
             private boolean serverAsked;
 
             @Override
@@ -698,7 +837,11 @@ public final class DistributionInstaller {
         });
     }
 
-    /** Proxy credentials for {@code proxyHost}, or the first configured ones when {@code proxyHost} is null. */
+    /** Proxy credentials for {@code proxyHost}, or the first configured ones when {@code proxyHost} is null.
+     *
+     * @param proxyHost the proxy host
+     * @return the password authentication
+     */
     private static PasswordAuthentication proxyCredentials(String proxyHost) {
         SettingsProxy settings = settingsProxy();
         if (settings != null
@@ -724,11 +867,16 @@ public final class DistributionInstaller {
         return null;
     }
 
+    /** The settings proxy. */
     private static SettingsProxy settingsProxy;
 
+    /** The settings proxy loaded. */
     private static boolean settingsProxyLoaded;
 
-    /** The first active proxy of {@code ~/.m2/settings.xml}, as Maven itself uses it, or null. */
+    /** The first active proxy of {@code ~/.m2/settings.xml}, as Maven itself uses it, or null.
+     *
+     * @return the settings proxy
+     */
     private static synchronized SettingsProxy settingsProxy() {
         if (!settingsProxyLoaded) {
             settingsProxyLoaded = true;
@@ -746,13 +894,29 @@ public final class DistributionInstaller {
 
     /** A {@code <proxy>} of a Maven {@code settings.xml}. */
     static final class SettingsProxy {
+        /** The protocol. */
         final String protocol;
+        /** The host. */
         final String host;
+        /** The port. */
         final int port;
+        /** The username. */
         final String username;
+        /** The password. */
         final String password;
+        /** The non proxy hosts. */
         final String nonProxyHosts;
 
+        /**
+         * Instantiates a new settings proxy.
+         *
+         * @param protocol the protocol
+         * @param host the host
+         * @param port the port
+         * @param username the username
+         * @param password the password
+         * @param nonProxyHosts the non proxy hosts
+         */
         SettingsProxy(String protocol, String host, int port, String username, String password, String nonProxyHosts) {
             this.protocol = protocol;
             this.host = host;
@@ -762,6 +926,13 @@ public final class DistributionInstaller {
             this.nonProxyHosts = nonProxyHosts;
         }
 
+        /**
+         * Read.
+         *
+         * @param settingsXml the settings xml
+         * @return the settings proxy
+         * @throws Exception the exception
+         */
         static SettingsProxy read(Path settingsXml) throws Exception {
             String xml = interpolate(new String(Files.readAllBytes(settingsXml), StandardCharsets.UTF_8));
             Document doc = parseXml(xml);
@@ -792,12 +963,21 @@ public final class DistributionInstaller {
             return null;
         }
 
+        /**
+         * Proxy.
+         *
+         * @return the proxy
+         */
         Proxy proxy() {
             boolean socks = protocol.toLowerCase(Locale.ROOT).startsWith("socks");
             return new Proxy(socks ? Proxy.Type.SOCKS : Proxy.Type.HTTP, new InetSocketAddress(host, port));
         }
 
-        /** Maven semantics: {@code |} or {@code ,} separated host names with {@code *} wildcards. */
+        /** Maven semantics: {@code |} or {@code ,} separated host names with {@code *} wildcards.
+         *
+         * @param targetHost the target host
+         * @return true, if successful
+         */
         boolean excludes(String targetHost) {
             if (nonProxyHosts == null || targetHost == null) {
                 return false;
@@ -814,7 +994,11 @@ public final class DistributionInstaller {
             return false;
         }
 
-        /** Like Maven: {@code ${env.NAME}} from the environment, {@code ${name}} from the system properties. */
+        /** Like Maven: {@code ${env.NAME}} from the environment, {@code ${name}} from the system properties.
+         *
+         * @param xml the xml
+         * @return the string
+         */
         private static String interpolate(String xml) {
             Matcher m = Pattern.compile("\\$\\{([^}]+)}").matcher(xml);
             StringBuffer sb = new StringBuffer();
@@ -834,6 +1018,12 @@ public final class DistributionInstaller {
         }
     }
 
+    /**
+     * Server credentials.
+     *
+     * @param url the url
+     * @return the password authentication
+     */
     private static PasswordAuthentication serverCredentials(URI url) {
         String user = System.getenv("MVNW_USERNAME");
         String password = System.getenv("MVNW_PASSWORD");
@@ -858,6 +1048,10 @@ public final class DistributionInstaller {
     /**
      * The {@code login}/{@code password} of the {@code machine} entry for {@code host} in a netrc file, else of its
      * {@code default} entry, else {@code null}; also {@code null} if the file cannot be read.
+     *
+     * @param file the file
+     * @param host the host
+     * @return the password authentication
      */
     static PasswordAuthentication netrc(Path file, String host) {
         if (host == null || !Files.isRegularFile(file)) {
@@ -914,6 +1108,10 @@ public final class DistributionInstaller {
      * Splits a netrc line into tokens like curl: separated by whitespace, a {@code #} starts a comment, and a token in
      * double quotes may hold whitespace, {@code #} and the escapes {@code \"}, {@code \\}, {@code \n}, {@code \r},
      * {@code \t}.
+     *
+     * @param line the line
+     * @param tokens the tokens
+     * @throws IOException the io exception
      */
     private static void netrcTokens(String line, List<String> tokens) throws IOException {
         int i = 0;
@@ -951,6 +1149,12 @@ public final class DistributionInstaller {
         }
     }
 
+    /**
+     * Credentials.
+     *
+     * @param rawUserInfo the raw user info
+     * @return the password authentication
+     */
     private static PasswordAuthentication credentials(String rawUserInfo) {
         int colon = rawUserInfo.indexOf(':');
         String user = colon < 0 ? rawUserInfo : rawUserInfo.substring(0, colon);
@@ -958,6 +1162,12 @@ public final class DistributionInstaller {
         return new PasswordAuthentication(decode(user), decode(password).toCharArray());
     }
 
+    /**
+     * Decode.
+     *
+     * @param s the s
+     * @return the string
+     */
     private static String decode(String s) {
         try {
             return URLDecoder.decode(s.replace("+", "%2B"), "UTF-8");
@@ -966,10 +1176,24 @@ public final class DistributionInstaller {
         }
     }
 
+    /**
+     * Same host.
+     *
+     * @param a the a
+     * @param b the b
+     * @return true, if successful
+     */
     private static boolean sameHost(String a, String b) {
         return a != null && a.equalsIgnoreCase(b);
     }
 
+    /**
+     * Env.
+     *
+     * @param name the name
+     * @param alternative the alternative
+     * @return the string
+     */
     private static String env(String name, String alternative) {
         String value = System.getenv(name);
         if ((value == null || value.trim().isEmpty()) && alternative != null) {
@@ -978,11 +1202,21 @@ public final class DistributionInstaller {
         return value == null || value.trim().isEmpty() ? null : value.trim();
     }
 
-    /** The URI without {@code user:pass@}, safe to print. */
+    /** The URI without {@code user:pass@}, safe to print.
+     *
+     * @param uri the uri
+     * @return the string
+     */
     static String redact(URI uri) {
         return uri.getRawUserInfo() == null ? uri.toString() : uri.toString().replace(uri.getRawUserInfo() + "@", "");
     }
 
+    /**
+     * User agent.
+     *
+     * @param prefix the prefix
+     * @return the string
+     */
     private static String userAgent(String prefix) {
         return String.format(
                 Locale.ROOT,
@@ -996,6 +1230,12 @@ public final class DistributionInstaller {
                 System.getProperty("java.vm.version"));
     }
 
+    /**
+     * Delete recursively.
+     *
+     * @param dir the dir
+     * @throws IOException the io exception
+     */
     private static void deleteRecursively(Path dir) throws IOException {
         if (!Files.exists(dir)) {
             return;
@@ -1015,6 +1255,11 @@ public final class DistributionInstaller {
         });
     }
 
+    /**
+     * Log.
+     *
+     * @param msg the msg
+     */
     private static void log(String msg) {
         if (VERBOSE) {
             System.out.println(msg);
